@@ -102,11 +102,8 @@ public:
         g.setColour (Colour (0xff45d6e8));
         for (int i = 0; i < numBars; ++i)
         {
-            const float t = (float) i / (float) (numBars - 1);
-            const float envelope = std::sin (t * juce::MathConstants<float>::pi);
-            // A resting shape keeps the vocals visible during silence.
-            const float resting = envelope * (0.35f + 0.25f * std::abs (std::sin ((float) i * 0.47f)));
-            const float amount = juce::jlimit (0.04f, 1.0f, std::max (bars[(size_t) i], resting));
+            // Live audio only. Silence shows as a flat line.
+            const float amount = juce::jlimit (0.015f, 1.0f, bars[(size_t) i]);
             const float h = amount * room;
             g.fillRoundedRectangle (centreX - width * 0.5f + (float) i * step,
                                     midY - h * 0.5f, step * 0.65f, h, step * 0.3f);
