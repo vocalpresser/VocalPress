@@ -13,7 +13,10 @@ public:
         reset();
     }
 
-    void reset() { reductionDb = 0.0f; }
+    void reset() { reductionDb = fastDb = slowDb = 0.0f; }
+
+    // Auto release: short peaks recover fast, long loud phrases recover slowly.
+    void setAutoRelease (bool shouldBeOn) { autoRelease = shouldBeOn; }
 
     void setParameters (float thresholdDb, float newRatio, float attackMs,
                         float releaseMs, float kneeDb)
@@ -23,6 +26,9 @@ public:
         knee         = std::max (0.0f, kneeDb);
         attackCoeff  = timeToCoeff (attackMs);
         releaseCoeff = timeToCoeff (releaseMs);
+        fastCoeff    = timeToCoeff (60.0f);
+        slowUpCoeff  = timeToCoeff (300.0f);
+        slowDownCoeff = timeToCoeff (900.0f);
     }
 
     // peak = loudest absolute sample across channels. Returns linear gain.
@@ -32,11 +38,17 @@ public:
         const float target  = staticReduction (inputDb);
 
         // Smooth the gain reduction: attack when it rises, release when it falls.
-        const float coeff = target > reductionDb ? attackCoeff : releaseCoeff;
-        reductionDb = target + coeff * (reductionDb - target);
+        const float release = autoRelease ? fastCoeff : releaseCoeff;
+        const float coeff = target > fastDb ? attackCoeff : release;
+        fastDb = target + coeff * (fastDb - target);
 
-        if (reductionDb < 1.0e-6f)
-            reductionDb = 0.0f;   // avoids denormals
+        const float slowCoeff = fastDb > slowDb ? slowUpCoeff : slowDownCoeff;
+        slowDb = fastDb + slowCoeff * (slowDb - fastDb);
+
+        if (fastDb < 1.0e-6f) fastDb = 0.0f;   // avoids denormals
+        if (slowDb < 1.0e-6f) slowDb = 0.0f;
+
+        reductionDb = autoRelease ? std::max (fastDb, slowDb) : fastDb;
 
         return std::pow (10.0f, -reductionDb / 20.0f);
     }
@@ -70,5 +82,7 @@ private:
     double sampleRate = 44100.0;
     float threshold = -18.0f, ratio = 4.0f, knee = 6.0f;
     float attackCoeff = 0.0f, releaseCoeff = 0.0f;
-    float reductionDb = 0.0f;
+    float reductionDb = 0.0f, fastDb = 0.0f, slowDb = 0.0f;
+    float fastCoeff = 0.0f, slowUpCoeff = 0.0f, slowDownCoeff = 0.0f;
+    bool autoRelease = false;
 };
