@@ -1,0 +1,30 @@
+name: Build VST3
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -B build
+      - run: cmake --build build --config Release --parallel
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VocalPress-Windows
+          path: build/SimpleCompressor_artefacts/Release/VST3
+          if-no-files-found: error
+
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+      - run: cmake --build build --config Release --parallel
+      - run: ditto -c -k --keepParent "build/SimpleCompressor_artefacts/Release/VST3/Simple Compressor.vst3" VocalPress-Mac.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VocalPress-Mac
+          path: VocalPress-Mac.zip
+          if-no-files-found: error
